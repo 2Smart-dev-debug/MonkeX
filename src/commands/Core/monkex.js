@@ -23,7 +23,6 @@ import {
     ensureCounterChannel,
     getPlayerCount,
     showPlayerCount,
-    toPhotonAppVersion,
     usePhotonWatcher,
 } from '../../services/photonService.js';
 
@@ -221,7 +220,7 @@ async function runPhotonSetup(interaction, client) {
         return say('Check the region', 'Use a short code like `us` or `eu`. For more than one, separate them with commas.', 'error');
     }
 
-    const photon = { appId, regions, appVersion: toPhotonAppVersion(gameVersion) };
+    const photon = { appId, regions, appVersion: gameVersion };
     let result;
     let watcher;
     try {

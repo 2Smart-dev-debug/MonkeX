@@ -29,10 +29,11 @@ const RENAME_INTERVAL_MS = 5.5 * 60_000;
 const watchers = new Map();
 const lastRename = new Map();
 
-/** PUN adds its own version to the game version, for example "1.0_2.56". */
-export function toPhotonAppVersion(gameVersion = '') {
-  return `${gameVersion}_${botConfig.game.photon.punVersion}`;
-}
+/**
+ * PUN 2.56 sends the App Version from PhotonServerSettings as it is, even when it is empty. Settings
+ * saved before this was fixed have the PUN version added ("_2.56"), so that part is removed.
+ */
+const toSentVersion = (appVersion = '') => appVersion.replace(/_2\.\d+$/, '');
 
 function explainError(code, message) {
   const text = String(message || '');
@@ -172,9 +173,12 @@ class PhotonRegion {
   }
 }
 
+const watcherKey = ({ appId, appVersion, regions }) => JSON.stringify([appId, toSentVersion(appVersion), regions]);
+
 export class PhotonWatcher {
-  constructor({ appId, appVersion, regions, createClient }) {
-    this.key = JSON.stringify([appId, appVersion, regions]);
+  constructor({ appId, appVersion: savedVersion, regions, createClient }) {
+    const appVersion = toSentVersion(savedVersion);
+    this.key = watcherKey({ appId, appVersion, regions });
     this.regions = regions.map((region) => new PhotonRegion({ appId, appVersion, region, createClient }));
   }
 
@@ -218,7 +222,7 @@ export async function getPlayerCount(client, guildId) {
   if (!photon?.appId) return null;
 
   let watcher = watchers.get(guildId);
-  if (!watcher || watcher.key !== JSON.stringify([photon.appId, photon.appVersion, photon.regions])) {
+  if (!watcher || watcher.key !== watcherKey(photon)) {
     watcher = new PhotonWatcher(photon);
     usePhotonWatcher(guildId, watcher);
   }

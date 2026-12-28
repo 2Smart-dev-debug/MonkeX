@@ -40,8 +40,6 @@ export const botConfig = {
     serverUrl: process.env.DISCORD_INVITE_URL || "https://discord.com/channels/1587216248788226254",
     // Live player count. Staff enter the App ID with /monkex photon, so it never goes in this file.
     photon: {
-      // Must match PhotonNetwork.PunVersion in the Unity project. Change it if PUN is updated.
-      punVersion: "2.56",
       // Must match the Region on PhotonVRManager.
       defaultRegion: "us",
     },
