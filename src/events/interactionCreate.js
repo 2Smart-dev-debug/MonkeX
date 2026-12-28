@@ -19,6 +19,7 @@ import { resolveSlashAccessKey } from '../utils/messageAdapter.js';
 import { isCollectorManagedComponent } from '../utils/collectorComponents.js';
 import { ResponseCoordinator } from '../utils/responseCoordinator.js';
 import { enforceDefaultCommandPermissions } from '../utils/permissionGuard.js';
+import { getRequiredCommandChannel } from '../utils/commandChannel.js';
 
 const COMMAND_ERROR_SUBTYPES = {
   warn: 'warn_failed',
@@ -157,6 +158,20 @@ export default {
               guildConfig,
             });
             if (!permissionAllowed) {
+              return;
+            }
+
+            const commandChannel = getRequiredCommandChannel({
+              guild: interaction.guild,
+              channel: interaction.channel,
+              permissions: interaction.memberPermissions,
+              commandName: interaction.commandName,
+            });
+            if (commandChannel) {
+              await interaction.reply({
+                content: `Please use bot commands in <#${commandChannel.id}>.`,
+                flags: MessageFlags.Ephemeral,
+              });
               return;
             }
 

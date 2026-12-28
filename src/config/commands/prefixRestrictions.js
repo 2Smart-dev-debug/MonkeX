@@ -25,6 +25,7 @@ export const GLOBAL_BLOCKED_SUBCOMMAND_GROUPS = new Set([
 /** Per-command subcommands that stay slash-only (beyond the global block list). */
 export const COMMAND_BLOCKED_SUBCOMMANDS = {
   report: new Set(['setchannel']),
+  monkex: new Set(['photon']),
 };
 
 function collectSubcommandNames(commandJson) {

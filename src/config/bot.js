@@ -38,6 +38,13 @@ export const botConfig = {
     // Discord for people already in it. Set DISCORD_INVITE_URL to a real
     // invite if the bot is ever used outside that server.
     serverUrl: process.env.DISCORD_INVITE_URL || "https://discord.com/channels/1587216248788226254",
+    // Live player count. Staff enter the App ID with /monkex photon, so it never goes in this file.
+    photon: {
+      // Must match PhotonNetwork.PunVersion in the Unity project. Change it if PUN is updated.
+      punVersion: "2.56",
+      // Must match the Region on PhotonVRManager.
+      defaultRegion: "us",
+    },
   },
 
   // =========================
@@ -47,6 +54,12 @@ export const botConfig = {
     // Bot owner user IDs (comma-separated in OWNER_IDS env var).
     // Owners can access owner/admin-level bot commands.
     owners: process.env.OWNER_IDS?.split(",").map((id) => id.trim()).filter(Boolean) || [],
+
+    // Players can only use commands in this channel. Staff with Manage Messages can use
+    // them anywhere. Set to null to allow every channel.
+    playerCommandChannel: "bot-commands",
+    // Commands players can use in any channel.
+    allowedAnywhere: ["apply", "claim", "close", "priority", "report", "support", "verify"],
 
     // Default wait time between command uses (in seconds).
     defaultCooldown: 3,

@@ -10,6 +10,7 @@ import { getGuildConfig } from './services/config/guildConfig.js';
 import { getServerCounters, saveServerCounters, updateCounter } from './services/serverstatsService.js';
 import { logger, startupLog, shutdownLog } from './utils/logger.js';
 import { checkGiveaways } from './services/giveawayService.js';
+import { updatePlayerCounts } from './services/photonService.js';
 import { loadCommands, registerCommands as registerSlashCommands } from './handlers/loaders/commandLoader.js';
 import { runSafeTask, handleTaskError, ErrorCodes } from './utils/errorHandler.js';
 import pkg from '../package.json' with { type: 'json' };
@@ -98,6 +99,7 @@ class TitanBot extends Client {
       );
       
       this.setupCronJobs();
+      runSafeTask('player_count', () => updatePlayerCounts(this))();
     } catch (error) {
       logger.error('Failed to start bot:', error);
       process.exit(1);
@@ -244,6 +246,7 @@ class TitanBot extends Client {
 
   setupCronJobs() {
     cron.schedule('* * * * *', runSafeTask('giveaway_check', () => checkGiveaways(this)));
+    cron.schedule('*/2 * * * *', runSafeTask('player_count', () => updatePlayerCounts(this)));
     cron.schedule('*/15 * * * *', runSafeTask('counter_update', () => this.updateAllCounters()));
   }
 

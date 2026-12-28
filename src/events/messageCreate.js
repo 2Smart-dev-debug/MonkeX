@@ -8,6 +8,7 @@ import { supportsPrefixExecution, executePrefixCommand, resolvePrefixAccessKey }
 import { resolveCommandAlias, resolveSubcommandAlias } from '../config/commands/commandAliases.js';
 import { getPrefixRestriction } from '../config/commands/prefixRestrictions.js';
 import { getGuildConfig } from '../services/config/guildConfig.js';
+import { getRequiredCommandChannel } from '../utils/commandChannel.js';
 import { getCommandPrefix, getBotMessage, isBotOwner, isCommandCategoryEnabled, isMaintenanceMode } from '../config/bot.js';
 import { enforceAbuseProtection, formatCooldownDuration } from '../utils/abuseProtection.js';
 import { createEmbed } from '../utils/embeds.js';
@@ -109,6 +110,18 @@ async function handlePrefixCommand(message, client) {
         color: 'error',
       });
       await message.channel.send({ embeds: [embed] }).catch(() => {});
+      return;
+    }
+
+    const commandChannel = getRequiredCommandChannel({
+      guild: message.guild,
+      channel: message.channel,
+      permissions: message.member?.permissions,
+      commandName: resolvedCommandName,
+    });
+    if (commandChannel) {
+      const notice = await message.reply(`Please use bot commands in <#${commandChannel.id}>.`).catch(() => null);
+      if (notice) setTimeout(() => notice.delete().catch(() => {}), 8000).unref?.();
       return;
     }
 
