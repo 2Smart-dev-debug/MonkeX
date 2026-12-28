@@ -27,7 +27,7 @@ const MAX_FIELDS = 25;
 const IDLE_TIMEOUT = 900_000; 
 
 const COLOR_PRESETS = [
-    { label: 'Primary (Blue)',        value: '#336699', emoji: '' },
+    { label: 'Primary (Orange)',      value: '#F58A1F', emoji: '' },
     { label: 'Success (Green)',       value: '#57F287', emoji: '' },
     { label: 'Error (Red)',           value: '#ED4245', emoji: '' },
     { label: 'Warning (Yellow)',      value: '#FEE75C', emoji: '' },
@@ -431,7 +431,7 @@ async function handleSetFooter(selectInteraction, rootInteraction, state) {
                     .setValue(state.footer?.text || '')
                     .setMaxLength(2048)
                     .setRequired(false)
-                    .setPlaceholder('Built with TitanBot'),
+                    .setPlaceholder('MonkeX'),
             ),
             new ActionRowBuilder().addComponents(
                 new TextInputBuilder()

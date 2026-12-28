@@ -3,6 +3,8 @@ import { createAllCommandsMenu } from './helpSelectMenus.js';
 import { createInitialHelpMenu } from '../../commands/Core/help.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import { logger } from '../../utils/logger.js';
+import { botConfig } from '../../config/bot.js';
+import { findChannel, mentionChannel } from '../../utils/monkexChannels.js';
 
 const BACK_BUTTON_ID = "help-back-to-main";
 const PAGINATION_PREFIX = "help-page";
@@ -40,26 +42,29 @@ export const helpBackButton = {
 export const helpBugReportButton = {
     name: BUG_REPORT_BUTTON_ID,
     async execute(interaction, client) {
-        const githubButton = new ButtonBuilder()
-            .setLabel('🐛 Report Bug on GitHub')
-            .setStyle(ButtonStyle.Link)
-            .setURL('https://github.com/codebymitch/TitanBot/issues');
+        const bugChannel = findChannel(interaction.guild, 'report-bugs');
+        const bugUrl = bugChannel?.url || botConfig.game.serverUrl;
 
-        const bugRow = new ActionRowBuilder().addComponents(githubButton);
+        const bugRow = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setLabel('🐛 Report a Bug')
+                .setStyle(ButtonStyle.Link)
+                .setURL(bugUrl),
+        );
 
         const bugReportEmbed = createEmbed({
             title: '🐛 Bug Report',
-            description: 'Found a bug? Please report it on our GitHub Issues page!\n\n' +
+            description: `Found a bug in MonkeX? Post it in ${mentionChannel(interaction.guild, 'report-bugs')}!\n\n` +
                 '**When reporting a bug, please include:**\n' +
-                '• 📝 Detailed description of the issue\n' +
-                '• 📋 Steps to reproduce the problem\n' +
-                '• 📸 Screenshots if applicable\n' +
-                '• 💻 Your bot version and environment\n\n' +
+                '• 📝 What went wrong\n' +
+                '• 📋 What you were doing, and which map you were in\n' +
+                '• 📸 A video or screenshot if you have one\n' +
+                '• 🥽 Your headset (Quest 2, Quest 3, PC VR...)\n\n' +
                 'This helps us fix issues faster and more effectively!',
             color: 'error'
         });
         bugReportEmbed.setFooter({
-            text: 'TitanBot Bug Reporting System',
+            text: 'MonkeX Bug Reports',
             iconURL: client.user.displayAvatarURL()
         });
         bugReportEmbed.setTimestamp();

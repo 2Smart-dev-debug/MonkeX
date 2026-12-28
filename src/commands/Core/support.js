@@ -3,24 +3,31 @@ import { createEmbed } from '../../utils/embeds.js';
 import { logger } from '../../utils/logger.js';
 
 import { InteractionHelper } from '../../utils/interactionHelper.js';
-const SUPPORT_SERVER_URL = "https://discord.gg/QnWNz2dKCE";
+import { botConfig } from '../../config/bot.js';
+import { mentionChannel } from '../../utils/monkexChannels.js';
+
 export default {
     data: new SlashCommandBuilder()
     .setName("support")
-    .setDescription("Get link to the support server"),
+    .setDescription("Get help with MonkeX"),
 
   async execute(interaction) {
     try {
       const supportButton = new ButtonBuilder()
-        .setLabel("Join Support Server")
+        .setLabel("Open MonkeX Server")
         .setStyle(ButtonStyle.Link)
-        .setURL(SUPPORT_SERVER_URL);
+        .setURL(botConfig.game.serverUrl);
 
       const actionRow = new ActionRowBuilder().addComponents(supportButton);
 
       await InteractionHelper.safeReply(interaction, {
         embeds: [
-          createEmbed({ title: "Need Help?", description: "Join our official support server for assistance, report bugs, or suggest features. If you are customizing this bot, remember to change the link in the code!" }),
+          createEmbed({ title: "Need Help?", description: [
+            `**Need staff?** Open a ticket in ${mentionChannel(interaction.guild, 'tickets')}`,
+            `**Found a bug?** Post it in ${mentionChannel(interaction.guild, 'report-bugs')}`,
+            `**Someone breaking rules?** Tell us in ${mentionChannel(interaction.guild, 'report-players')}`,
+            `**Got an idea?** Share it in ${mentionChannel(interaction.guild, 'suggestions')}`,
+          ].join('\n') }),
         ],
         components: [actionRow],
         flags: MessageFlags.Ephemeral,

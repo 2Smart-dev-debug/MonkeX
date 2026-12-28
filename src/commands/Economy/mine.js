@@ -11,11 +11,11 @@ const PICKAXE_MULTIPLIER = 1.2;
 const DIAMOND_PICKAXE_MULTIPLIER = 2.0;
 
 const MINE_LOCATIONS = [
-    "abandoned gold mine",
-    "dark, damp cave",
-    "backyard rock quarry",
-    "volcanic obsidian vent",
-    "deep-sea mineral trench",
+    "snowy canyon tunnel",
+    "cave behind the forest",
+    "abandoned facility basement",
+    "rocks under the treehouses",
+    "back wall of the cosmetics shop",
 ];
 
 export default {

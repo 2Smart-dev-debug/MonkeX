@@ -63,10 +63,10 @@ export default {
                 newCash += amountWon;
 
                 const successMessages = [
-                    `A kind stranger drops **$${amountWon.toLocaleString()}** into your cup.`,
-                    `You spotted an unattended wallet! You grab **$${amountWon.toLocaleString()}** and run.`,
+                    `A kind monke drops **$${amountWon.toLocaleString()}** into your cup.`,
+                    `You traded a banana for **$${amountWon.toLocaleString()}**.`,
                     `Someone took pity on you and gave you **$${amountWon.toLocaleString()}**!`,
-                    `You found **$${amountWon.toLocaleString()}** under a park bench.`,
+                    `You found **$${amountWon.toLocaleString()}** under a treehouse.`,
                 ];
 
                 replyEmbed = successEmbed(
@@ -77,7 +77,7 @@ export default {
                 );
             } else {
                 const failMessages = [
-                    "The police chased you off. You got nothing.",
+                    "The other monkes climbed away. You got nothing.",
                     "Someone yelled, 'Get a job!' and walked past.",
                     "A squirrel stole the single coin you had.",
                     "You tried to beg, but you were too embarrassed and gave up.",

@@ -11,16 +11,16 @@ const MIN_WORK_AMOUNT = botConfig.economy?.workMin ?? 10;
 const MAX_WORK_AMOUNT = botConfig.economy?.workMax ?? 100;
 const LAPTOP_MULTIPLIER = 1.5;
 const WORK_JOBS = [
-    "Software Developer",
-    "Barista",
-    "Janitor",
-    "YouTuber",
-    "Discord Bot Developer",
-    "Cashier",
-    "Pizza Delivery Driver",
-    "Librarian",
-    "Gardener",
-    "Data Analyst",
+    "Monke Trainer",
+    "Map Builder",
+    "Cosmetics Shop Clerk",
+    "Santa Hat Maker",
+    "Banana Picker",
+    "Branch Tester",
+    "Horror Map Cleaner",
+    "Snow Shoveler",
+    "Bug Catcher",
+    "Portal Mechanic",
 ];
 
 export default {

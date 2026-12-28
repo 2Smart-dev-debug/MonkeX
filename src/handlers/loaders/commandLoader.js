@@ -9,6 +9,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const MAX_COMMANDS = 100;
 const COMMAND_COUNT_WARN_THRESHOLD = 90;
+// Replaced by horror.js. Skipped if an old copy is still in the folder, because the bot is at the 100 command limit.
+const RETIRED_COMMAND_FILES = new Set(['slut.js']);
 
 function getSubcommandInfo(commandData) {
     const subcommands = [];
@@ -43,7 +45,7 @@ async function getAllFiles(directory, fileList = []) {
                 continue;
             }
             await getAllFiles(filePath, fileList);
-        } else if (file.name.endsWith('.js')) {
+        } else if (file.name.endsWith('.js') && !RETIRED_COMMAND_FILES.has(file.name)) {
             fileList.push(filePath);
         }
     }

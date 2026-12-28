@@ -5,39 +5,39 @@ import { withErrorHandling, createError, ErrorTypes } from '../../utils/errorHan
 import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 
-const SLUT_COOLDOWN = 45 * 60 * 1000;
+const HORROR_COOLDOWN = 45 * 60 * 1000;
 
-const SLUT_ACTIVITIES = [
-    { name: "Cam Stream", min: 120, max: 450, risk: 0.2 },
-    { name: "Private Dance Session", min: 220, max: 700, risk: 0.25 },
-    { name: "After-Hours Club Host", min: 320, max: 900, risk: 0.3 },
-    { name: "VIP Companion Booking", min: 550, max: 1400, risk: 0.35 },
-    { name: "Exclusive Livestream", min: 850, max: 2200, risk: 0.4 },
+const HORROR_ACTIVITIES = [
+    { name: "Peek Through the Portal", min: 120, max: 450, risk: 0.2 },
+    { name: "Explore the Dark Hallway", min: 220, max: 700, risk: 0.25 },
+    { name: "Search the Facility", min: 320, max: 900, risk: 0.3 },
+    { name: "Grab the Hidden Crate", min: 550, max: 1400, risk: 0.35 },
+    { name: "Outrun the Monster", min: 850, max: 2200, risk: 0.4 },
 ];
 
 const POSITIVE_OUTCOMES = [
-    "Your stream blew up and tips poured in.",
-    "A VIP booking paid far above average.",
-    "Your after-hours shift was packed and profitable.",
-    "Premium requests came through and your payout jumped.",
+    "You found a stash of coins behind a locked door.",
+    "The monster never saw you, and you left with full pockets.",
+    "You made it back through the portal with a huge haul.",
+    "You sold what you found at the cosmetics shop.",
 ];
 
 const FINE_OUTCOMES = [
-    "Venue security issued a compliance fine.",
-    "A moderation strike triggered a platform fee.",
-    "You were flagged and had to pay a penalty.",
+    "You broke a lamp on the way in and had to pay for it.",
+    "You set off the alarm and paid to have it reset.",
+    "You got lost and paid another monke to lead you out.",
 ];
 
 const ROBBED_OUTCOMES = [
-    "A fake buyer chargeback wiped part of your earnings.",
-    "A scam booking cleaned out a chunk of your cash.",
-    "You got baited by a fraud account and lost money.",
+    "The monster caught you and shook the coins out of your pockets.",
+    "Another monke grabbed your loot and swung away.",
+    "You dropped your bag while running from the monster.",
 ];
 
 const LOSS_OUTCOMES = [
-    "The set flopped and you had to cover operating costs.",
-    "You burned budget on prep and made no return.",
-    "The shift went sideways and left you in the red.",
+    "Your flashlight died and you left some coins behind.",
+    "You ran out scared and dropped coins on the way.",
+    "Every room was empty, and the batteries were not cheap.",
 ];
 
 function randomInt(min, max) {
@@ -103,8 +103,8 @@ function resolveOutcome(activity, wallet) {
 
 export default {
     data: new SlashCommandBuilder()
-        .setName('slut')
-        .setDescription('Take a risky provocative job for random payout or loss'),
+        .setName('horror')
+        .setDescription('Sneak into the MonkeX horror map for a random payout or loss'),
 
     execute: withErrorHandling(async (interaction, config, client) => {
         const deferred = await InteractionHelper.safeDefer(interaction);
@@ -114,32 +114,33 @@ export default {
             const guildId = interaction.guildId;
             const now = Date.now();
 
-            logger.debug(`[ECONOMY] Slut command started for ${userId}`, { userId, guildId });
+            logger.debug(`[ECONOMY] Horror command started for ${userId}`, { userId, guildId });
 
             const userData = await getEconomyData(client, guildId, userId);
 
             if (!userData) {
                 throw createError(
-                    "Failed to load economy data for slut command",
+                    "Failed to load economy data for horror command",
                     ErrorTypes.DATABASE,
                     "Failed to load your economy data. Please try again later.",
                     { userId, guildId }
                 );
             }
 
+            // The stored key names come from the command this replaced. They are kept so saved stats still work.
             const lastSlut = userData.lastSlut || 0;
 
-            if (now - lastSlut < SLUT_COOLDOWN) {
-                const remainingTime = lastSlut + SLUT_COOLDOWN - now;
+            if (now - lastSlut < HORROR_COOLDOWN) {
+                const remainingTime = lastSlut + HORROR_COOLDOWN - now;
                 throw createError(
-                    "Slut cooldown active",
+                    "Horror cooldown active",
                     ErrorTypes.RATE_LIMIT,
-                    `You need to wait before you can work again! Try again in **${Math.ceil(remainingTime / 60000)}** minutes.`,
-                    { timeRemaining: remainingTime, cooldownType: 'slut' }
+                    `You need to wait before you can go back in! Try again in **${Math.ceil(remainingTime / 60000)}** minutes.`,
+                    { timeRemaining: remainingTime, cooldownType: 'horror' }
                 );
             }
 
-            const activity = randomChoice(SLUT_ACTIVITIES);
+            const activity = randomChoice(HORROR_ACTIVITIES);
 
             const outcome = resolveOutcome(activity, userData.wallet || 0);
 
@@ -156,7 +157,7 @@ export default {
 
             await setEconomyData(client, guildId, userId, userData);
 
-            logger.info(`[ECONOMY_TRANSACTION] Slut activity resolved`, {
+            logger.info(`[ECONOMY_TRANSACTION] Horror run resolved`, {
                 userId,
                 guildId,
                 activity: activity.name,
@@ -171,7 +172,7 @@ export default {
                 `${outcome.message}`,
                 `💸 **Net Result:** ${amountLabel}`,
                 `💳 **Current Balance:** $${userData.wallet.toLocaleString()}`,
-                `📊 **Total Sessions:** ${userData.totalSluts}`,
+                `📊 **Total Runs:** ${userData.totalSluts}`,
                 `💵 **Total Earned:** $${(userData.totalSlutEarnings || 0).toLocaleString()}`,
                 `🧾 **Total Lost:** $${(userData.totalSlutLosses || 0).toLocaleString()}`
             ];
@@ -184,5 +185,5 @@ export default {
             });
 
             await InteractionHelper.safeEditReply(interaction, { embeds: [embed] });
-    }, { command: 'slut' })
+    }, { command: 'horror' })
 };

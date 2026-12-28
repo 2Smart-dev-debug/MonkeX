@@ -1,3 +1,15 @@
+# MonkeX Bot
+
+The Discord bot for **MonkeX**, a VR monke game. Based on [TitanBot](https://github.com/codebymitch/TitanBot) by codebymitch (MIT License).
+
+**First time setup:** start the bot, then run `/monkex setup` in your server. It finds the MonkeX channels and roles by name and connects welcome messages, the Monke role, logs and levels. Then run `/ticket setup` for tickets.
+
+**Settings:** the status, colours and default messages are in `src/config/bot.js`.
+
+The original TitanBot guide is below. Database names still say `titanbot` so existing data keeps working.
+
+---
+
 # TitanBot - Ultimate Discord Bot
 
 **TitanBot** is a powerful, feature-rich Discord bot designed to enhance your server experience with comprehensive moderation tools, engaging economy systems, utility features, and much more. Built with modern Discord.js v14 and PostgreSQL for optimal performance and data persistence.

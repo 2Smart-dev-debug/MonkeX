@@ -23,11 +23,21 @@ export const botConfig = {
     // 5 = Competing
     activities: [
       {
-        name: "Custom Status", // required by Discord API, not shown in the client
-        state: "stalking",     // this is what people actually see
-        type: 4,               // Custom
+        name: "MonkeX", // shows as "Playing MonkeX"
+        type: 0,
       },
     ],
+  },
+
+  // =========================
+  // GAME & SERVER
+  // =========================
+  game: {
+    name: "MonkeX",
+    // Button link used by /support and /help. The default opens the MonkeX
+    // Discord for people already in it. Set DISCORD_INVITE_URL to a real
+    // invite if the bot is ever used outside that server.
+    serverUrl: process.env.DISCORD_INVITE_URL || "https://discord.com/channels/1587216248788226254",
   },
 
   // =========================
@@ -61,9 +71,9 @@ export const botConfig = {
   applications: {
     // Default questions shown when someone fills out an application.
     defaultQuestions: [
-      { question: "What is your name?", required: true },
-      { question: "How old are you?", required: true },
-      { question: "Why do you want to join?", required: true },
+      { question: "What is your MonkeX in-game name?", required: true },
+      { question: "What role do you want, and why?", required: true },
+      { question: "Have you helped run a VR game or server before?", required: true },
     ],
 
     // Embed colors by application status.
@@ -93,7 +103,7 @@ export const botConfig = {
   embeds: {
     colors: {
       // Main brand colors.
-      primary: "#336699",
+      primary: "#F58A1F",
       secondary: "#2F3136",
 
       // Standard status colors for success/error/warning/info messages.
@@ -141,7 +151,7 @@ export const botConfig = {
     },
     footer: {
       // Default footer text used in bot embeds.
-      text: "Titan Bot",
+      text: "MonkeX",
       // Footer icon URL (null = no icon).
       icon: null,
     },
@@ -302,7 +312,7 @@ export const botConfig = {
   // =========================
   verification: {
     // Message shown when posting the verification panel.
-    defaultMessage: "Click the button below to verify yourself and gain access to the server!",
+    defaultMessage: "Click the button below to verify and join the monkes!",
 
     // Text on the verification button.
     defaultButtonText: "Verify",
@@ -372,11 +382,11 @@ export const botConfig = {
     // Welcome template posted when a user joins.
     // Placeholders: {user}, {server}, {memberCount}
     defaultWelcomeMessage:
-      "Welcome {user} to {server}! We now have {memberCount} members!",
+      "Welcome to **MonkeX**, {user}! Read the rules, then swing into chat. You are monke number {memberCount}!",
     // Goodbye template posted when a user leaves.
     // Placeholders: {user}, {memberCount}
     defaultGoodbyeMessage:
-      "{user} has left the server. We now have {memberCount} members.",
+      "{user} swung away. We now have {memberCount} monkes.",
     // Channel ID for welcome messages.
     defaultWelcomeChannel: null,
     // Channel ID for goodbye messages.
