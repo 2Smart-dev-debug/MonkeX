@@ -19,12 +19,12 @@ import { getWelcomeConfig, saveWelcomeConfig } from '../../utils/database.js';
 import { botConfig } from '../../config/bot.js';
 import { findChannel, findRole, mentionChannel } from '../../utils/monkexChannels.js';
 import {
+    connectPhoton,
     ensureCounterChannel,
     getPlayerCount,
-    readPlayerCount,
-    rememberPlayerCount,
     showPlayerCount,
     toPhotonAppVersion,
+    usePhotonWatcher,
 } from '../../services/photonService.js';
 
 const PHOTON_MODAL_ID = 'monkex_photon_modal';
@@ -223,8 +223,9 @@ async function runPhotonSetup(interaction, client) {
 
     const photon = { appId, regions, appVersion: toPhotonAppVersion(gameVersion) };
     let result;
+    let watcher;
     try {
-        result = await readPlayerCount(photon);
+        ({ watcher, result } = await connectPhoton(photon));
     } catch (error) {
         logger.warn(`Photon setup failed: ${error.message}`);
         return say('Could not connect to Photon', `${error.userMessage || 'Something went wrong.'}\n\nNothing was saved.`, 'error');
@@ -232,7 +233,7 @@ async function runPhotonSetup(interaction, client) {
 
     const { photon: previous } = await getGuildConfig(client, interaction.guildId);
     await updateGuildConfig(client, interaction.guildId, { photon: { ...photon, channelId: previous?.channelId || null } });
-    rememberPlayerCount(interaction.guildId, result);
+    usePhotonWatcher(interaction.guildId, watcher);
 
     let channel = null;
     try {

@@ -246,7 +246,7 @@ class TitanBot extends Client {
 
   setupCronJobs() {
     cron.schedule('* * * * *', runSafeTask('giveaway_check', () => checkGiveaways(this)));
-    cron.schedule('*/2 * * * *', runSafeTask('player_count', () => updatePlayerCounts(this)));
+    cron.schedule('* * * * *', runSafeTask('player_count', () => updatePlayerCounts(this)));
     cron.schedule('*/15 * * * *', runSafeTask('counter_update', () => this.updateAllCounters()));
   }
 

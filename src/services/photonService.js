@@ -1,13 +1,12 @@
 // Reads how many people are playing MonkeX from Photon Cloud.
 //
-// The bot joins the same "virtual app" as the game (App ID + app version + region), waits for the
-// player totals Photon sends to every connected client, then leaves again. While connected it uses
-// one of the plan's player slots, so it only stays for a few seconds at a time.
+// The bot stays connected to the same "virtual app" as the game (App ID + app version + region) and
+// listens to the player totals and room list Photon sends. This uses one of the plan's player slots.
 
 import Photon from 'photon-realtime';
 import { ActivityType, ChannelType, PermissionFlagsBits } from 'discord.js';
 import { botConfig } from '../config/bot.js';
-import { logger } from '../utils/logger.js';
+import { logger, startupLog } from '../utils/logger.js';
 import { getGuildConfig, updateGuildConfig } from './config/guildConfig.js';
 
 const { LoadBalancingClient } = Photon.LoadBalancing;
@@ -20,15 +19,14 @@ Photon.Logger.setExceptionHandler((code, message) => {
   return true;
 });
 
-const TIMEOUT_MS = 25_000;
-// How long to wait for a second update before trusting the first one.
-const SECOND_UPDATE_MS = 8_000;
-const CACHE_MS = 60_000;
+const OPEN_TIMEOUT_MS = 20_000;
+const MIN_RETRY_MS = 30_000;
+const MAX_RETRY_MS = 10 * 60_000;
+const QUIET_LIMIT_MS = 10 * 60_000;
 // Discord allows two channel renames per ten minutes.
 const RENAME_INTERVAL_MS = 5.5 * 60_000;
 
-const cache = new Map();
-const inFlight = new Map();
+const watchers = new Map();
 const lastRename = new Map();
 
 /** PUN adds its own version to the game version, for example "1.0_2.56". */
@@ -52,88 +50,180 @@ function explainError(code, message) {
   return `Could not reach Photon. The bot's host may be blocking port 19093. (Error ${code})`;
 }
 
-export function readRegion({ appId, appVersion, region, createClient }) {
-  const client = createClient
-    ? createClient(appId, appVersion)
-    : new LoadBalancingClient(Photon.ConnectionProtocol.Wss, appId, appVersion);
-  client.setLogLevel(Photon.LogLevel.OFF);
-
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    let updates = 0;
-    let secondUpdateTimer = null;
-
-    const finish = (error, stats) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      clearTimeout(secondUpdateTimer);
-      // Let the library finish its own handler before closing the connection.
-      setImmediate(() => {
-        try { client.disconnect(); } catch { /* already closed */ }
-      });
-      if (error) reject(error);
-      else resolve(stats);
-    };
-
-    const fail = (code, message) => {
-      const error = new Error(`Photon error ${code}: ${message}`);
-      error.userMessage = explainError(code, message);
-      finish(error);
-    };
-
-    const timer = setTimeout(
-      () => fail('timeout', LoadBalancingClient.StateToName(client.state())),
-      TIMEOUT_MS,
-    );
-
-    client.onError = (code, message) => fail(code, message);
-    client.onAppStats = (code, message, stats) => {
-      if (code) return fail(code, message);
-      updates += 1;
-      const inRooms = Number(stats.peerCount) || 0;
-      const inMenus = Math.max(0, (Number(stats.masterPeerCount) || 0) - 1);
-      const result = { online: inRooms + inMenus, inRooms, rooms: Number(stats.gameCount) || 0 };
-
-      // The first update can be from before the bot was counted, so the second is more exact.
-      // An empty game may never send one, so do not wait for it forever.
-      if (updates >= 2) return finish(null, result);
-      secondUpdateTimer = setTimeout(() => finish(null, result), SECOND_UPDATE_MS);
-    };
-
-    if (!client.connectToRegionMaster(region)) fail('connect', 'could not start connecting');
-  });
-}
-
-export async function readPlayerCount({ appId, appVersion, regions, createClient }) {
-  const total = { online: 0, inRooms: 0, rooms: 0 };
-  for (const region of regions) {
-    const stats = await readRegion({ appId, appVersion, region, createClient });
-    for (const key of Object.keys(total)) total[key] += stats[key];
+/** One long-lived connection to one Photon region. It never joins a room, so players do not see it. */
+class PhotonRegion {
+  constructor({ appId, appVersion, region, createClient }) {
+    Object.assign(this, { appId, appVersion, region, createClient });
+    this.retryMs = MIN_RETRY_MS;
+    this.stopped = false;
+    this.lastError = null;
+    this.waiters = new Set();
+    this.open();
   }
-  return { ...total, at: Date.now() };
+
+  open() {
+    this.stats = null;
+    this.hasRoomList = false;
+    this.ready = false;
+    this.lastMessageAt = Date.now();
+
+    const client = this.createClient
+      ? this.createClient(this.appId, this.appVersion)
+      : new LoadBalancingClient(Photon.ConnectionProtocol.Wss, this.appId, this.appVersion);
+    this.client = client;
+    client.setLogLevel(Photon.LogLevel.OFF);
+
+    // Events from a connection that was already replaced are ignored.
+    const live = (handler) => (...args) => {
+      if (this.client === client && !this.stopped) handler(...args);
+    };
+    client.onError = live((code, message) => this.fail(code, message));
+    client.onAppStats = live((code, message, stats) => {
+      if (code) return;
+      this.stats = stats;
+      const summary = `${stats.peerCount} in rooms, ${stats.masterPeerCount} connected, ${stats.gameCount} rooms`;
+      if (summary !== this.lastSummary) startupLog(`Photon ${this.region}: ${summary}`);
+      this.lastSummary = summary;
+      this.received();
+    });
+    client.onRoomList = live(() => { this.hasRoomList = true; this.received(); });
+    client.onRoomListUpdate = live(() => this.received());
+
+    clearTimeout(this.openTimer);
+    this.openTimer = setTimeout(live(() => {
+      if (this.stats || this.hasRoomList) this.markReady();
+      else this.fail('timeout', LoadBalancingClient.StateToName(client.state()));
+    }), OPEN_TIMEOUT_MS);
+    this.openTimer.unref?.();
+
+    if (!client.connectToRegionMaster(this.region)) this.fail('connect', 'could not start connecting');
+  }
+
+  received() {
+    this.lastMessageAt = Date.now();
+    this.lastError = null;
+    this.retryMs = MIN_RETRY_MS;
+    if (this.stats && this.hasRoomList) this.markReady();
+  }
+
+  markReady() {
+    this.ready = true;
+    clearTimeout(this.openTimer);
+    for (const waiter of this.waiters) waiter.resolve();
+    this.waiters.clear();
+  }
+
+  fail(code, message) {
+    const error = new Error(`Photon error ${code}: ${message}`);
+    error.userMessage = explainError(code, message);
+    this.lastError = error;
+    this.ready = false;
+    this.close();
+    for (const waiter of this.waiters) waiter.reject(error);
+    this.waiters.clear();
+
+    if (this.stopped) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => this.open(), this.retryMs);
+    this.retryTimer.unref?.();
+    this.retryMs = Math.min(this.retryMs * 2, MAX_RETRY_MS);
+  }
+
+  close() {
+    clearTimeout(this.openTimer);
+    const old = this.client;
+    this.client = null;
+    // Let the library finish its own handler before closing the connection.
+    if (old) setImmediate(() => { try { old.disconnect(); } catch { /* already closed */ } });
+  }
+
+  stop() {
+    this.stopped = true;
+    clearTimeout(this.retryTimer);
+    this.close();
+  }
+
+  whenReady() {
+    if (this.ready) return Promise.resolve();
+    if (this.lastError) return Promise.reject(this.lastError);
+    return new Promise((resolve, reject) => this.waiters.add({ resolve, reject }));
+  }
+
+  /** Reconnects if Photon has gone quiet, in case the connection died without saying so. */
+  checkAlive() {
+    if (this.ready && Date.now() - this.lastMessageAt > QUIET_LIMIT_MS) {
+      this.close();
+      this.open();
+    }
+  }
+
+  count() {
+    // Totals cover everyone but arrive about once a minute, and the first one can be empty.
+    // The room list is live but leaves out hidden rooms and players in menus. Use whichever saw more.
+    const rooms = (this.client?.availableRooms?.() || []).filter((room) => !room.removed && room.playerCount > 0);
+    const listed = rooms.reduce((sum, room) => sum + room.playerCount, 0);
+    const inRooms = Math.max(Number(this.stats?.peerCount) || 0, listed);
+    const inMenus = Math.max(0, (Number(this.stats?.masterPeerCount) || 0) - 1); // minus the bot
+    return {
+      online: inRooms + inMenus,
+      inRooms,
+      rooms: Math.max(Number(this.stats?.gameCount) || 0, rooms.length),
+    };
+  }
 }
 
-/** Player count for a server, or null if Photon is not set up there. Reuses results under a minute old. */
-export async function getPlayerCount(client, guildId, { maxAge = CACHE_MS } = {}) {
+export class PhotonWatcher {
+  constructor({ appId, appVersion, regions, createClient }) {
+    this.key = JSON.stringify([appId, appVersion, regions]);
+    this.regions = regions.map((region) => new PhotonRegion({ appId, appVersion, region, createClient }));
+  }
+
+  async read() {
+    await Promise.all(this.regions.map((region) => region.whenReady()));
+    const total = { online: 0, inRooms: 0, rooms: 0, at: Date.now() };
+    for (const region of this.regions) {
+      const count = region.count();
+      total.online += count.online;
+      total.inRooms += count.inRooms;
+      total.rooms += count.rooms;
+    }
+    return total;
+  }
+
+  checkAlive() { this.regions.forEach((region) => region.checkAlive()); }
+
+  stop() { this.regions.forEach((region) => region.stop()); }
+}
+
+/** Tries new settings. Throws an error with a userMessage if they do not work. */
+export async function connectPhoton(photon) {
+  const watcher = new PhotonWatcher(photon);
+  try {
+    return { watcher, result: await watcher.read() };
+  } catch (error) {
+    watcher.stop();
+    throw error;
+  }
+}
+
+/** Keeps a tested connection as the one used for this server. */
+export function usePhotonWatcher(guildId, watcher) {
+  watchers.get(guildId)?.stop();
+  watchers.set(guildId, watcher);
+}
+
+/** Player count for a server, or null if Photon is not set up there. */
+export async function getPlayerCount(client, guildId) {
   const { photon } = await getGuildConfig(client, guildId);
   if (!photon?.appId) return null;
 
-  const cached = cache.get(guildId);
-  if (cached && Date.now() - cached.at < maxAge) return cached;
-  if (!inFlight.has(guildId)) {
-    inFlight.set(guildId, readPlayerCount(photon)
-      .then((result) => {
-        cache.set(guildId, result);
-        return result;
-      })
-      .finally(() => inFlight.delete(guildId)));
+  let watcher = watchers.get(guildId);
+  if (!watcher || watcher.key !== JSON.stringify([photon.appId, photon.appVersion, photon.regions])) {
+    watcher = new PhotonWatcher(photon);
+    usePhotonWatcher(guildId, watcher);
   }
-  return inFlight.get(guildId);
-}
-
-export function rememberPlayerCount(guildId, result) {
-  cache.set(guildId, result);
+  watcher.checkAlive();
+  return watcher.read();
 }
 
 const counterName = (online) => `🟢┃Players Online: ${online}`;
@@ -178,7 +268,7 @@ export async function showPlayerCount(client, guild, result) {
   await channel.setName(counterName(result.online));
 }
 
-/** Scheduled every two minutes. */
+/** Scheduled every minute. */
 export async function updatePlayerCounts(client) {
   for (const guild of client.guilds.cache.values()) {
     try {
