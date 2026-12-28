@@ -170,8 +170,9 @@ export const botConfig = {
     // Category ID where new tickets are created (null = no forced category).
     defaultCategory: null,
 
-    // Role IDs allowed to manage/support tickets.
-    supportRoles: [],
+    // Extra roles that can see, claim and close tickets, by name.
+    // They are added on top of the staff role chosen in /ticket setup.
+    supportRoles: ["Helper"],
 
     // Priority options users/staff can assign.
     priorities: {

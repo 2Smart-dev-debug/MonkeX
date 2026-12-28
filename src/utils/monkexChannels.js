@@ -17,7 +17,7 @@ export function findChannel(guild, name, types = null) {
 }
 
 export function findRole(guild, name) {
-  return guild?.roles?.cache?.find((role) => plainName(role.name) === name) || null;
+  return guild?.roles?.cache?.find((role) => plainName(role.name) === plainName(name)) || null;
 }
 
 /** Clickable channel mention, or the plain name if the channel does not exist. */
