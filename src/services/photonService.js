@@ -21,6 +21,8 @@ Photon.Logger.setExceptionHandler((code, message) => {
 });
 
 const TIMEOUT_MS = 25_000;
+// How long to wait for a second update before trusting the first one.
+const SECOND_UPDATE_MS = 8_000;
 const CACHE_MS = 60_000;
 // Discord allows two channel renames per ten minutes.
 const RENAME_INTERVAL_MS = 5.5 * 60_000;
@@ -43,7 +45,11 @@ function explainError(code, message) {
     || code === LoadBalancingClient.PeerErrorCode.MasterAuthenticationFailed) {
     return 'Photon did not accept that App ID. Use the App ID from the PUN or Realtime app, not Voice.';
   }
-  return 'Could not reach Photon right now.';
+  if (code === 'timeout') return `Photon connected, but never sent a player count. (Stopped at: ${text})`;
+  if (code >= 1000 && code < 2000) {
+    return `Photon accepted the App ID, but the region server did not connect. The bot's host may be blocking port 19090. (Error ${code})`;
+  }
+  return `Could not reach Photon. The bot's host may be blocking port 19093. (Error ${code})`;
 }
 
 export function readRegion({ appId, appVersion, region, createClient }) {
@@ -51,16 +57,17 @@ export function readRegion({ appId, appVersion, region, createClient }) {
     ? createClient(appId, appVersion)
     : new LoadBalancingClient(Photon.ConnectionProtocol.Wss, appId, appVersion);
   client.setLogLevel(Photon.LogLevel.OFF);
-  client.autoJoinLobby = false;
 
   return new Promise((resolve, reject) => {
     let settled = false;
     let updates = 0;
+    let secondUpdateTimer = null;
 
     const finish = (error, stats) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(secondUpdateTimer);
       // Let the library finish its own handler before closing the connection.
       setImmediate(() => {
         try { client.disconnect(); } catch { /* already closed */ }
@@ -75,17 +82,23 @@ export function readRegion({ appId, appVersion, region, createClient }) {
       finish(error);
     };
 
-    const timer = setTimeout(() => fail('timeout', 'no player count received'), TIMEOUT_MS);
+    const timer = setTimeout(
+      () => fail('timeout', LoadBalancingClient.StateToName(client.state())),
+      TIMEOUT_MS,
+    );
 
     client.onError = (code, message) => fail(code, message);
     client.onAppStats = (code, message, stats) => {
       if (code) return fail(code, message);
       updates += 1;
-      // The first update can be from before the bot was counted. By the second it always is.
-      if (updates < 2) return;
       const inRooms = Number(stats.peerCount) || 0;
       const inMenus = Math.max(0, (Number(stats.masterPeerCount) || 0) - 1);
-      finish(null, { online: inRooms + inMenus, inRooms, rooms: Number(stats.gameCount) || 0 });
+      const result = { online: inRooms + inMenus, inRooms, rooms: Number(stats.gameCount) || 0 };
+
+      // The first update can be from before the bot was counted, so the second is more exact.
+      // An empty game may never send one, so do not wait for it forever.
+      if (updates >= 2) return finish(null, result);
+      secondUpdateTimer = setTimeout(() => finish(null, result), SECOND_UPDATE_MS);
     };
 
     if (!client.connectToRegionMaster(region)) fail('connect', 'could not start connecting');
