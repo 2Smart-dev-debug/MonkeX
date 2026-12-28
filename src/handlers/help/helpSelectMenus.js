@@ -21,8 +21,6 @@ const SUBCOMMAND_GROUP_TYPE = 2;
 const CATEGORY_ICONS = {
     Core: "ℹ️",
     Moderation: "🛡️",
-    Economy: "💰",
-    Music: "🎵",
     Fun: "🎮",
     Leveling: "📊",
     Utility: "🔧",
@@ -34,7 +32,6 @@ const CATEGORY_ICONS = {
     Search: "🔍",
     "Reaction Roles": "🎭",
     Community: "👥",
-    Birthday: "🎂",
     "Join To Create": "🔌",
     Verification: "✅",
     Config: "⚙️",
