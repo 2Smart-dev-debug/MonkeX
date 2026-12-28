@@ -79,6 +79,13 @@ class ApplicationService {
         return true;
     }
 
+    /** Whole hours until this user can apply again, or 0. */
+    static getCooldownHours(userId) {
+        const lastSubmit = applicationCooldowns.get(`submit_${userId}`);
+        const remaining = lastSubmit ? APPLICATION_SUBMIT_COOLDOWN - (Date.now() - lastSubmit) : 0;
+        return Math.max(0, Math.ceil(remaining / (60 * 60 * 1000)));
+    }
+
     static checkApplicationCooldown(userId) {
         const now = Date.now();
         const cooldownKey = `submit_${userId}`;

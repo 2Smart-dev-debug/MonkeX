@@ -12,6 +12,7 @@ import { createEmbed } from '../../utils/embeds.js';
 import { logger } from '../../utils/logger.js';
 import { InteractionHelper } from '../../utils/interactionHelper.js';
 import { withErrorHandling, replyUserError, ErrorTypes } from '../../utils/errorHandler.js';
+import { setupApplicationPanel } from '../../services/applicationPanelService.js';
 import { getGuildConfig, updateGuildConfig } from '../../services/config/guildConfig.js';
 import { getLevelingConfig, saveLevelingConfig } from '../../services/leveling/leveling.js';
 import { setLogChannel } from '../../services/loggingService.js';
@@ -183,6 +184,20 @@ async function runSetup(interaction, client) {
     });
 }
 
+async function runApplicationsSetup(interaction, client) {
+    const { error, channel, notes } = await setupApplicationPanel(client, interaction.guild);
+    if (error) {
+        return replyUserError(interaction, { type: ErrorTypes.CONFIGURATION, message: error });
+    }
+    return InteractionHelper.safeEditReply(interaction, {
+        embeds: [createEmbed({
+            title: 'Applications are open',
+            description: [`The message is in ${channel}.`, ...notes].join('\n\n'),
+            color: notes.some((note) => note.startsWith('Drag')) ? 'warning' : 'success',
+        })],
+    });
+}
+
 async function runPhotonSetup(interaction, client) {
     const field = (id, label, required, placeholder, value) => {
         const input = new TextInputBuilder()
@@ -300,12 +315,15 @@ export default {
             .setName('photon')
             .setDescription('Staff only: connect the live player count to Photon'))
         .addSubcommand((sub) => sub
+            .setName('applications')
+            .setDescription('Staff only: post or update the applications message'))
+        .addSubcommand((sub) => sub
             .setName('setup')
             .setDescription('Staff only: connect the bot to the MonkeX channels and roles')),
 
     execute: withErrorHandling(async (interaction, config, client) => {
         const subcommand = interaction.options.getSubcommand();
-        const isSetup = subcommand === 'setup';
+        const isSetup = subcommand === 'setup' || subcommand === 'applications';
 
         // A form has to be the first response, so this one cannot be deferred.
         if (subcommand === 'photon') {
@@ -325,10 +343,12 @@ export default {
             if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
                 return await replyUserError(interaction, {
                     type: ErrorTypes.PERMISSION,
-                    message: 'You need the **Manage Server** permission to use `/monkex setup`.',
+                    message: `You need the **Manage Server** permission to use \`/monkex ${subcommand}\`.`,
                 });
             }
-            return await runSetup(interaction, client);
+            return subcommand === 'applications'
+                ? await runApplicationsSetup(interaction, client)
+                : await runSetup(interaction, client);
         }
 
         if (subcommand === 'players') {

@@ -105,6 +105,60 @@ export const botConfig = {
 
     // Role IDs allowed to manage applications.
     managerRoles: [], // Will be populated from environment or database
+
+    // The message /monkex applications posts. Keep each question to 45 characters.
+    panel: {
+      channel: "applications",
+      title: "Join the MonkeX Team",
+      intro: "Want to help out with MonkeX? Pick a button below and answer a few questions.",
+      outro: [
+        "• Take your time. Each answer needs at least 10 characters.",
+        "• You can have one application open at a time.",
+        "• Do not share private info like your real name, address or passwords.",
+        "• Please do not message staff about it. Check on it with `/apply status`.",
+      ].join("\n"),
+      list: [
+        {
+          name: "Trial Mod",
+          roleNames: ["Trial Moderator", "Trial Mod"],
+          color: "#FF7AC6",
+          emoji: "🛡️",
+          description: "Help keep MonkeX fair and friendly. This is the first step to becoming a Moderator.",
+          questions: [
+            "Why do you want to be a Trial Mod?",
+            "Have you been a mod before? If so, where?",
+            "What would you do if two players argue?",
+            "What would you do about a cheater?",
+            "When are you online, and your time zone?",
+          ],
+        },
+        {
+          name: "Beta Tester",
+          roleNames: ["Beta Tester"],
+          color: "#B05CFF",
+          emoji: "🧪",
+          description: "Try new maps and updates early, and tell us about any bugs you find.",
+          questions: [
+            "Why do you want to be a Beta Tester?",
+            "What headset do you use? How often?",
+            "How would you explain a bug to us?",
+            "When are you online, and your time zone?",
+          ],
+        },
+        {
+          name: "Content Creator",
+          roleNames: ["Content Creator"],
+          color: "#8EC9FF",
+          emoji: "🎥",
+          description: "Make videos, shorts or streams about MonkeX and share them with the community.",
+          questions: [
+            "Link your YouTube, TikTok or Twitch",
+            "What MonkeX videos would you make?",
+            "How often do you post or stream?",
+          ],
+        },
+      ],
+    },
   },
 
   // =========================

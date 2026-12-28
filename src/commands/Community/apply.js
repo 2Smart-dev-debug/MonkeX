@@ -190,6 +190,7 @@ export async function handleApplicationModal(interaction) {
                         formatLogLine('Application', applicationRole.name),
                         formatLogLine('Role', role.name),
                         formatLogLine('Application ID', `\`${application.id}\``),
+                        formatLogLine('To review', `\`/app-admin review id:${application.id}\``),
                     ],
                     inlineFields: [
                         { name: 'Status', value: '🟡 In Progress', inline: true },
@@ -267,17 +268,23 @@ async function handleList(interaction) {
 }
 
 async function handleSubmit(interaction, settings) {
-    const applicationName = interaction.options.getString("application");
-    const member = interaction.member;
+    const applicationName = interaction.options.getString("application").toLowerCase();
+    await openApplicationForm(interaction, (appRole) => appRole.name.toLowerCase() === applicationName, settings);
+}
+
+/** Shows the form for the application that matches. Used by /apply submit and the Apply buttons. */
+export async function openApplicationForm(interaction, matches, knownSettings = null) {
+    const settings = knownSettings || await getApplicationSettings(interaction.client, interaction.guild.id);
+    if (!settings.enabled) {
+        return await replyUserError(interaction, { type: ErrorTypes.CONFIGURATION, message: 'Applications are closed right now.' });
+    }
 
     const applicationRoles = await getApplicationRoles(interaction.client, interaction.guild.id);
     
-    const applicationRole = applicationRoles.find(appRole => 
-        appRole.name.toLowerCase() === applicationName.toLowerCase()
-    );
+    const applicationRole = applicationRoles.find((appRole) => matches(appRole) && appRole.enabled !== false);
 
     if (!applicationRole) {
-        return await replyUserError(interaction, { type: ErrorTypes.USER_INPUT, message: 'Use `/apply list` to see available applications.' });
+        return await replyUserError(interaction, { type: ErrorTypes.USER_INPUT, message: 'That application is not open right now. Use `/apply list` to see the open ones.' });
     }
 
     const userApps = await getUserApplications(
@@ -291,9 +298,18 @@ async function handleSubmit(interaction, settings) {
         return await replyUserError(interaction, { type: ErrorTypes.UNKNOWN, message: 'You already have a pending application. Please wait for it to be reviewed.' });
     }
 
+    if (interaction.member?.roles?.cache?.has(applicationRole.roleId)) {
+        return await replyUserError(interaction, { type: ErrorTypes.USER_INPUT, message: `You already have the **${applicationRole.name}** role.` });
+    }
+
     const role = interaction.guild.roles.cache.get(applicationRole.roleId);
     if (!role) {
         return await replyUserError(interaction, { type: ErrorTypes.USER_INPUT, message: 'The role for this application no longer exists.' });
+    }
+
+    const waitHours = ApplicationService.getCooldownHours(interaction.user.id);
+    if (waitHours) {
+        return await replyUserError(interaction, { type: ErrorTypes.RATE_LIMIT, message: `You can send another application in about ${waitHours} hour${waitHours === 1 ? '' : 's'}.` });
     }
 
     const modal = new ModalBuilder()
@@ -316,6 +332,7 @@ async function handleSubmit(interaction, settings) {
             )
             .setStyle(TextInputStyle.Paragraph)
             .setRequired(true)
+            .setMinLength(10)
             .setMaxLength(1000);
 
         const row = new ActionRowBuilder().addComponents(input);
