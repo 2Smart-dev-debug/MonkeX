@@ -38,6 +38,18 @@ export const botConfig = {
     // Discord for people already in it. Set DISCORD_INVITE_URL to a real
     // invite if the bot is ever used outside that server.
     serverUrl: process.env.DISCORD_INVITE_URL || "https://discord.com/channels/1587216248788226254",
+    // Starting text for /monkex update. After the first post, the bot remembers the latest text.
+    updateLog: {
+      channel: "update-log",
+      title: "Holiday Update",
+      changes: [
+        "New maps: There are new places to climb, swing and explore.",
+        "Horror portal: Find the portal in the forest and step through to the horror map, if you dare.",
+        "New cosmetics: Give your monke a fresh look.",
+        "Holiday vibes: MonkeX is dressed up for the season.",
+        "New loading screen: Watch your monke while the game gets ready.",
+      ].join("\n"),
+    },
     // Live player count. Staff enter the App ID with /monkex photon, so it never goes in this file.
     photon: {
       // Must match the Region on PhotonVRManager.

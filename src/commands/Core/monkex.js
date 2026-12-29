@@ -17,6 +17,7 @@ import { getGuildConfig, updateGuildConfig } from '../../services/config/guildCo
 import { getLevelingConfig, saveLevelingConfig } from '../../services/leveling/leveling.js';
 import { setLogChannel } from '../../services/loggingService.js';
 import { getWelcomeConfig, saveWelcomeConfig } from '../../utils/database.js';
+import { getCurrentUpdate, publishUpdate } from '../../services/updateLogService.js';
 import { botConfig } from '../../config/bot.js';
 import { findChannel, findRole, mentionChannel } from '../../utils/monkexChannels.js';
 import {
@@ -28,6 +29,7 @@ import {
 } from '../../services/photonService.js';
 
 const PHOTON_MODAL_ID = 'monkex_photon_modal';
+const UPDATE_MODAL_ID = 'monkex_update_modal';
 const APP_ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const TEXT = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
@@ -198,6 +200,49 @@ async function runApplicationsSetup(interaction, client) {
     });
 }
 
+async function runUpdateForm(interaction, client) {
+    const current = await getCurrentUpdate(client, interaction.guildId);
+    await interaction.showModal(new ModalBuilder()
+        .setCustomId(UPDATE_MODAL_ID)
+        .setTitle('Update log')
+        .addComponents(
+            new ActionRowBuilder().addComponents(new TextInputBuilder()
+                .setCustomId('title').setLabel('Update name').setStyle(TextInputStyle.Short)
+                .setRequired(true).setMaxLength(100).setValue(current.title)),
+            new ActionRowBuilder().addComponents(new TextInputBuilder()
+                .setCustomId('changes').setLabel('What is new? One thing per line').setStyle(TextInputStyle.Paragraph)
+                .setPlaceholder('New map: Go check out the snowy canyon')
+                .setRequired(true).setMaxLength(3000).setValue(current.changes)),
+        ));
+
+    const form = await interaction.awaitModalSubmit({
+        time: 14 * 60 * 1000,
+        filter: (i) => i.customId === UPDATE_MODAL_ID && i.user.id === interaction.user.id,
+    }).catch(() => null);
+    if (!form) return;
+    await form.deferReply({ flags: MessageFlags.Ephemeral });
+
+    let result;
+    try {
+        result = await publishUpdate(client, interaction.guild, {
+            title: form.fields.getTextInputValue('title').trim(),
+            changes: form.fields.getTextInputValue('changes').trim(),
+        });
+    } catch (error) {
+        logger.error('Update log failed:', error);
+        result = { error: 'Something went wrong while posting. Please try again.' };
+    }
+    await form.editReply({
+        embeds: [result.error
+            ? createEmbed({ title: 'Update not posted', description: result.error, color: 'error' })
+            : createEmbed({
+                title: result.edited ? 'Update log changed' : 'Update log posted',
+                description: `See it in ${result.channel}. Run \`/monkex update\` again to change it.`,
+                color: 'success',
+            })],
+    });
+}
+
 async function runPhotonSetup(interaction, client) {
     const field = (id, label, required, placeholder, value) => {
         const input = new TextInputBuilder()
@@ -315,6 +360,9 @@ export default {
             .setName('photon')
             .setDescription('Staff only: connect the live player count to Photon'))
         .addSubcommand((sub) => sub
+            .setName('update')
+            .setDescription('Staff only: change the message in the update log'))
+        .addSubcommand((sub) => sub
             .setName('applications')
             .setDescription('Staff only: post or update the applications message'))
         .addSubcommand((sub) => sub
@@ -326,14 +374,16 @@ export default {
         const isSetup = subcommand === 'setup' || subcommand === 'applications';
 
         // A form has to be the first response, so this one cannot be deferred.
-        if (subcommand === 'photon') {
+        if (subcommand === 'photon' || subcommand === 'update') {
             if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
                 return await replyUserError(interaction, {
                     type: ErrorTypes.PERMISSION,
-                    message: 'You need the **Manage Server** permission to use `/monkex photon`.',
+                    message: `You need the **Manage Server** permission to use \`/monkex ${subcommand}\`.`,
                 });
             }
-            return await runPhotonSetup(interaction, client);
+            return subcommand === 'update'
+                ? await runUpdateForm(interaction, client)
+                : await runPhotonSetup(interaction, client);
         }
 
         const deferred = await InteractionHelper.safeDefer(interaction, isSetup ? { flags: MessageFlags.Ephemeral } : {});
